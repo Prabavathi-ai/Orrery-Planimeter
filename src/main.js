@@ -734,17 +734,37 @@ $("soundBtn").addEventListener("click", () => {
     );
 });
 
-// KEYBOARD CONTROLS
+// KEYBOARD CONTROLS - COMMIT 17
 
 document.addEventListener("keydown", (event) => {
-    if (event.key === "Enter") closeShape();
+    const key = event.key.toLowerCase();
 
-    if (event.key === "Backspace") {
+    // Avoid shortcuts while typing in form fields
+    const activeTag = document.activeElement?.tagName;
+
+    if (
+        activeTag === "INPUT" ||
+        activeTag === "TEXTAREA" ||
+        activeTag === "SELECT"
+    ) {
+        return;
+    }
+
+    if (key === "enter") {
+        event.preventDefault();
+        closeShape();
+    }
+
+    if (key === "backspace" || key === "z") {
         event.preventDefault();
         undoPoint();
     }
 
-    if (event.key.toLowerCase() === "p") {
+    if (key === "c") {
+        clearTrace();
+    }
+
+    if (key === "p") {
         togglePause();
     }
 });
