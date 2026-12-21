@@ -263,6 +263,9 @@ canvas {
     height: auto;
     aspect-ratio: 3 / 2;
     cursor: crosshair;
+
+    /* MOBILE TOUCH SUPPORT */
+    touch-action: none;
 }
 
 /* OVERLAY */

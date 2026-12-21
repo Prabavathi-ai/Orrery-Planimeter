@@ -7,15 +7,20 @@ export class GameInput {
         this.onUndo = options.onUndo || (() => {});
         this.onClear = options.onClear || (() => {});
 
-        this.handleCanvasClick = this.handleCanvasClick.bind(this);
+        this.handlePointerInput =
+            this.handlePointerInput.bind(this);
 
         this.canvas.addEventListener(
-            "click",
-            this.handleCanvasClick
+            "pointerdown",
+            this.handlePointerInput
         );
     }
 
-    handleCanvasClick(event) {
+    handlePointerInput(event) {
+        if (event.pointerType === "touch") {
+            event.preventDefault();
+        }
+
         const rect = this.canvas.getBoundingClientRect();
 
         const scaleX = this.canvas.width / rect.width;
@@ -39,8 +44,8 @@ export class GameInput {
 
     destroy() {
         this.canvas.removeEventListener(
-            "click",
-            this.handleCanvasClick
+            "pointerdown",
+            this.handlePointerInput
         );
     }
 }
