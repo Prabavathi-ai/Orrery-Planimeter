@@ -3,7 +3,6 @@ import { OrbitalArm } from "./arm.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
-
 const $ = (id) => document.getElementById(id);
 
 const levels = [
@@ -24,14 +23,30 @@ let stability = 100;
 let timerId = null;
 let soundEnabled = true;
 let audioContext = null;
-let animationFrame = null;
-
 let orbitalArms = [];
 let lastFrameTime = performance.now();
 let collisionCooldown = 0;
 
 const margin = { x: 75, y: 65 };
-const cellSize = 48;
+let cellSize = 48;
+
+// RESPONSIVE GRID CALCULATION
+
+function calculateGridSize() {
+    const level = currentLevel();
+
+    const availableWidth = canvas.width - margin.x * 2;
+    const availableHeight = canvas.height - margin.y * 2;
+
+    cellSize = Math.max(
+        1,
+        Math.min(
+            48,
+            availableWidth / level.cols,
+            availableHeight / level.rows
+        )
+    );
+}
 
 function currentLevel() {
     return levels[levelIndex];
@@ -101,12 +116,15 @@ function createOrbitalArms() {
     const level = currentLevel();
     orbitalArms = [];
 
+    const centerX = margin.x + level.cols * cellSize / 2;
+    const centerY = margin.y + level.rows * cellSize / 2;
+
     for (let i = 0; i < level.arms; i++) {
         orbitalArms.push(
             new OrbitalArm(
-                canvas.width / 2,
-                canvas.height / 2,
-                100 + i * 35,
+                centerX,
+                centerY,
+                Math.min(100 + i * 25, cellSize * 2.5),
                 i * 1.8,
                 (i % 2 === 0 ? 1 : -1) * 0.0008
             )
@@ -139,7 +157,7 @@ function checkOrbitalCollision(point) {
     return false;
 }
 
-// POLYGON INTERSECTION CHECK
+// POLYGON INTERSECTION
 
 function orientation(p, q, r) {
     return (
@@ -183,12 +201,15 @@ function wouldCreateIntersection(newPoint) {
 
     const previous = points[points.length - 1];
 
-    // Check the new line against all older non-adjacent lines.
     for (let i = 0; i < points.length - 2; i++) {
-        const a = points[i];
-        const b = points[i + 1];
-
-        if (segmentsIntersect(previous, newPoint, a, b)) {
+        if (
+            segmentsIntersect(
+                previous,
+                newPoint,
+                points[i],
+                points[i + 1]
+            )
+        ) {
             return true;
         }
     }
@@ -201,9 +222,14 @@ function wouldCreateIntersection(newPoint) {
 function drawGrid() {
     const level = currentLevel();
 
+    calculateGridSize();
+
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
-    const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
+    const gradient = ctx.createLinearGradient(
+        0, 0, canvas.width, canvas.height
+    );
+
     gradient.addColorStop(0, "#0b1622");
     gradient.addColorStop(1, "#080f19");
 
@@ -212,6 +238,8 @@ function drawGrid() {
 
     ctx.strokeStyle = "rgba(115, 151, 177, 0.17)";
     ctx.lineWidth = 1;
+
+    // Vertical lines
 
     for (let x = 0; x <= level.cols; x++) {
         const px = margin.x + x * cellSize;
@@ -222,6 +250,8 @@ function drawGrid() {
         ctx.stroke();
     }
 
+    // Horizontal lines
+
     for (let y = 0; y <= level.rows; y++) {
         const py = margin.y + y * cellSize;
 
@@ -231,7 +261,7 @@ function drawGrid() {
         ctx.stroke();
     }
 
-    // GRID POINTS
+    // Grid points
 
     for (let x = 0; x <= level.cols; x++) {
         for (let y = 0; y <= level.rows; y++) {
@@ -243,8 +273,6 @@ function drawGrid() {
             ctx.fill();
         }
     }
-
-    // ORBITAL ARMS
 
     orbitalArms.forEach(arm => arm.draw(ctx));
 
@@ -319,6 +347,7 @@ function updateHUD() {
     $("stability").textContent = `${stability}%`;
 
     $("pointCount").textContent = points.length;
+
     $("areaDifference").textContent =
         points.length >= 3 ? `${difference} u²` : "—";
 
@@ -414,6 +443,7 @@ function startMission() {
 
     collisionCooldown = 0;
 
+    calculateGridSize();
     createOrbitalArms();
 
     $("overlay").classList.add("hidden");
@@ -485,12 +515,18 @@ function closeShape() {
         return;
     }
 
-    // Check closing edge for intersection with non-adjacent edges.
     const first = points[0];
     const last = points[points.length - 1];
 
     for (let i = 1; i < points.length - 2; i++) {
-        if (segmentsIntersect(last, first, points[i], points[i + 1])) {
+        if (
+            segmentsIntersect(
+                last,
+                first,
+                points[i],
+                points[i + 1]
+            )
+        ) {
             showToast("Polygon cannot cross itself!");
             return;
         }
@@ -539,7 +575,9 @@ function getNearestGridPoint(mouseX, mouseY) {
         }
     }
 
-    return minDistance <= 22 ? nearest : null;
+    return minDistance <= Math.max(14, cellSize * 0.45)
+        ? nearest
+        : null;
 }
 
 // CANVAS CLICK
@@ -562,8 +600,6 @@ canvas.addEventListener("click", (event) => {
         return;
     }
 
-    // CLOSE BY CLICKING FIRST POINT
-
     if (
         points.length >= 3 &&
         point.x === points[0].x &&
@@ -582,11 +618,7 @@ canvas.addEventListener("click", (event) => {
         return;
     }
 
-    // ORBITAL COLLISION CHECK
-
     if (checkOrbitalCollision(point)) return;
-
-    // SELF-INTERSECTION CHECK
 
     if (wouldCreateIntersection(point)) {
         showToast("Lines cannot cross each other!");
@@ -717,12 +749,13 @@ function animate() {
         $("rotationValue").textContent = `${angle}°`;
     }
 
-    animationFrame = requestAnimationFrame(animate);
+    requestAnimationFrame(animate);
 }
 
 // INITIALISE
 
 function initialiseGame() {
+    calculateGridSize();
     updateHUD();
     drawGrid();
 
