@@ -73,6 +73,26 @@ function getGridPosition(point) {
     return grid.getPosition(point);
 }
 
+// RESPONSIVE CANVAS RESIZING
+
+function resizeCanvas() {
+    const rect = canvas.getBoundingClientRect();
+
+    const width = Math.max(1, Math.round(rect.width));
+    const height = Math.max(1, Math.round(rect.height));
+
+    if (canvas.width !== width || canvas.height !== height) {
+        canvas.width = width;
+        canvas.height = height;
+
+        calculateGridSize();
+        createOrbitalArms();
+        drawGrid();
+    }
+}
+
+window.addEventListener("resize", resizeCanvas);
+
 // NOTIFICATIONS
 
 function showToast(message) {
@@ -758,7 +778,9 @@ function animate() {
 // INITIALISE
 
 function initialiseGame() {
+    resizeCanvas();
     calculateGridSize();
+
     updateHUD();
     drawGrid();
 
