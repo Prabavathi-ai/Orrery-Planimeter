@@ -12,6 +12,10 @@ const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
 
+// PERFORMANCE: Cache frequently used DOM elements
+const rotationValue = $("rotationValue");
+let lastDisplayedAngle = -1;
+
 const grid = new GameGrid(canvas);
 const margin = grid.margin;
 
@@ -739,7 +743,6 @@ $("soundBtn").addEventListener("click", () => {
 document.addEventListener("keydown", (event) => {
     const key = event.key.toLowerCase();
 
-    // Avoid shortcuts while typing in form fields
     const activeTag = document.activeElement?.tagName;
 
     if (
@@ -769,7 +772,7 @@ document.addEventListener("keydown", (event) => {
     }
 });
 
-// ANIMATION
+// ANIMATION - COMMIT 19
 
 function animate() {
     const now = performance.now();
@@ -783,13 +786,21 @@ function animate() {
             collisionCooldown - deltaTime
         );
 
-        orbitalArms.forEach(arm => arm.update(deltaTime));
+        for (const arm of orbitalArms) {
+            arm.update(deltaTime);
+        }
 
         drawGrid();
 
         const angle = Math.floor((now / 20) % 360);
 
-        $("rotationValue").textContent = `${angle}°`;
+        if (
+            rotationValue &&
+            angle !== lastDisplayedAngle
+        ) {
+            rotationValue.textContent = `${angle}°`;
+            lastDisplayedAngle = angle;
+        }
     }
 
     requestAnimationFrame(animate);
