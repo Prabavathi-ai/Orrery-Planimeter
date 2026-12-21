@@ -1,0 +1,306 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Orrery Planimeter | Celestial Geometry</title>
+
+    <link rel="stylesheet" href="style.css">
+
+    <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <header class="topbar">
+        <div class="brand">
+            <span class="brand-icon">✧</span>
+            ORRERY <span class="brand-light">/ PLANIMETER</span>
+        </div>
+
+        <div class="top-meta">
+            <span class="live-dot"></span>
+            CELESTIAL CARTOGRAPHY LAB
+        </div>
+
+        <div class="top-actions">
+            <button id="soundBtn" class="icon-btn">♫</button>
+            <button id="pauseBtn" class="icon-btn">Ⅱ</button>
+        </div>
+    </header>
+
+    <main class="layout">
+
+        <!-- LEFT SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <div class="eyebrow">MISSION PROGRESS</div>
+
+            <div class="level-heading">
+                <span id="levelNumber">01</span>
+                <span class="level-total">/ 05</span>
+            </div>
+
+            <h1 id="levelName">First Orbit</h1>
+
+            <p id="levelDescription">
+                Learn to trace a closed territory.
+            </p>
+
+            <div class="progress-track">
+                <div id="progressFill"></div>
+            </div>
+
+            <div class="side-stats">
+                <div>
+                    <span class="stat-label">TARGET AREA</span>
+                    <strong id="sideTarget">12 u²</strong>
+                </div>
+
+                <div>
+                    <span class="stat-label">TIME LIMIT</span>
+                    <strong id="sideTime">90 sec</strong>
+                </div>
+            </div>
+
+            <div class="level-list" id="levelList"></div>
+
+            <div class="side-tip">
+                <span>✦</span>
+                <div>
+                    <b>PLANIMETER TIP</b>
+                    <p>
+                        Return to your starting point to close
+                        the shape. Match the target area exactly.
+                    </p>
+                </div>
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN GAME AREA -->
+
+        <section class="game-column">
+
+            <div class="game-heading">
+
+                <div>
+                    <div class="eyebrow">ACTIVE SIMULATION</div>
+                    <h2 id="missionTitle">Map the First Orbit</h2>
+                </div>
+
+                <div class="status-pill">
+                    <span class="live-dot"></span>
+                    SYSTEM ONLINE
+                </div>
+
+            </div>
+
+
+            <div class="canvas-frame">
+
+                <canvas
+                    id="gameCanvas"
+                    width="900"
+                    height="600">
+                </canvas>
+
+                <div id="overlay" class="overlay">
+
+                    <div class="overlay-card">
+
+                        <div class="overlay-symbol">✧</div>
+
+                        <div class="eyebrow" id="overlayEyebrow">
+                            MISSION BRIEFING
+                        </div>
+
+                        <h2 id="overlayTitle">
+                            Align the celestial rails.
+                        </h2>
+
+                        <p id="overlayText">
+                            Trace a closed shape on the grid
+                            and match the target area.
+                        </p>
+
+                        <button id="overlayBtn" class="primary-btn">
+                            BEGIN MISSION ↗
+                        </button>
+
+                    </div>
+
+                </div>
+
+                <div id="toast" class="toast"></div>
+
+            </div>
+
+
+            <!-- GAME HUD -->
+
+            <div class="hud-row">
+
+                <div class="hud-card">
+                    <span class="hud-label">ENCLOSED AREA</span>
+                    <strong id="currentArea">0 u²</strong>
+                </div>
+
+                <div class="hud-card target-card">
+                    <span class="hud-label">REQUIRED AREA</span>
+                    <strong id="targetArea">12 u²</strong>
+                </div>
+
+                <div class="hud-card">
+                    <span class="hud-label">TIME REMAINING</span>
+                    <strong id="timer">90s</strong>
+                </div>
+
+                <div class="hud-card">
+                    <span class="hud-label">STABILITY</span>
+                    <strong id="stability">100%</strong>
+                </div>
+
+            </div>
+
+
+            <!-- CONTROLS -->
+
+            <div class="controls-row">
+
+                <div class="control-help">
+                    <kbd>CLICK</kbd> Add point
+                    <kbd>ENTER</kbd> Close shape
+                    <kbd>BACKSPACE</kbd> Undo
+                </div>
+
+                <div class="game-actions">
+
+                    <button id="undoBtn" class="secondary-btn">
+                        ↶ Undo
+                    </button>
+
+                    <button id="clearBtn" class="secondary-btn">
+                        Clear trace
+                    </button>
+
+                    <button id="restartBtn" class="secondary-btn">
+                        ↻ Restart
+                    </button>
+
+                </div>
+
+            </div>
+
+        </section>
+
+
+        <!-- RIGHT PANEL -->
+
+        <aside class="right-panel">
+
+            <div class="eyebrow">MISSION INSTRUMENTS</div>
+
+            <div class="instrument-card">
+
+                <div class="instrument-head">
+                    ORBITAL ALIGNMENT
+                    <span>◎</span>
+                </div>
+
+                <div class="orbit-visual">
+                    <div class="orbit-ring ring-one"></div>
+                    <div class="orbit-ring ring-two"></div>
+                    <div class="orbit-core"></div>
+                    <div class="orbit-arm"></div>
+                    <span class="orbit-dot"></span>
+                </div>
+
+                <div class="instrument-foot">
+                    ARM ROTATION
+                    <b id="rotationValue">0°</b>
+                </div>
+
+            </div>
+
+
+            <div class="instrument-card">
+
+                <div class="instrument-head">
+                    TRACE ANALYSIS
+                    <span>⌁</span>
+                </div>
+
+                <div class="analysis-line">
+                    POINTS PLACED
+                    <b id="pointCount">0</b>
+                </div>
+
+                <div class="analysis-line">
+                    TRACE STATUS
+                    <b id="traceStatus">WAITING</b>
+                </div>
+
+                <div class="analysis-line">
+                    AREA DIFFERENCE
+                    <b id="areaDifference">—</b>
+                </div>
+
+                <div class="mini-meter">
+                    <div id="accuracyMeter"></div>
+                </div>
+
+            </div>
+
+
+            <div class="objective-card">
+
+                <div class="objective-title">
+                    ✦ OBJECTIVE
+                </div>
+
+                <p id="objectiveText">
+                    Create a closed polygon with the exact
+                    target area.
+                </p>
+
+                <div class="objective-rule">
+                    01 — Stay inside the grid
+                </div>
+
+                <div class="objective-rule">
+                    02 — Avoid orbital arms
+                </div>
+
+                <div class="objective-rule">
+                    03 — Match the exact area
+                </div>
+
+            </div>
+
+            <div class="footer-note">
+                ORRERY PL. <span>BUILD 1.0.0</span>
+            </div>
+
+        </aside>
+
+    </main>
+
+
+    <footer class="bottom-bar">
+        <span>© 2026 ORRERY LABS</span>
+        <span>PRECISION IS EVERYTHING ✧</span>
+        <span>2D CELESTIAL SIMULATION</span>
+    </footer>
+
+</div>
+
+<script type="module" src="src/main.js"></script>
+
+</body>
+</html>
