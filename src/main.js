@@ -1,18 +1,13 @@
 
 import { OrbitalArm } from "./arm.js";
 import { levels } from "./levels.js";
+import { calculateArea } from "./area.js";
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
 
-const levels = [
-    { name: "First Orbit", description: "Learn to trace a closed territory.", target: 12, time: 90, cols: 10, rows: 7, arms: 0 },
-    { name: "Twin Meridian", description: "Navigate around the first orbital arm.", target: 18, time: 85, cols: 11, rows: 8, arms: 1 },
-    { name: "Retrograde Drift", description: "Avoid moving orbital obstacles.", target: 24, time: 80, cols: 12, rows: 8, arms: 2 },
-    { name: "Split Celestial Lanes", description: "Trace a larger territory with precision.", target: 30, time: 75, cols: 13, rows: 9, arms: 2 },
-    { name: "The Grand Orrery", description: "Complete the final precision challenge.", target: 36, time: 70, cols: 14, rows: 9, arms: 3 }
-];
+// GAME STATE
 
 let levelIndex = 0;
 let points = [];
@@ -31,7 +26,7 @@ let collisionCooldown = 0;
 const margin = { x: 75, y: 65 };
 let cellSize = 48;
 
-// RESPONSIVE GRID CALCULATION
+// RESPONSIVE GRID
 
 function calculateGridSize() {
     const level = currentLevel();
@@ -53,18 +48,7 @@ function currentLevel() {
     return levels[levelIndex];
 }
 
-function calculateArea(list) {
-    if (list.length < 3) return 0;
-
-    let sum = 0;
-
-    for (let i = 0; i < list.length; i++) {
-        const next = list[(i + 1) % list.length];
-        sum += list[i].x * next.y - next.x * list[i].y;
-    }
-
-    return Math.abs(sum) / 2;
-}
+// NOTIFICATIONS
 
 function showToast(message) {
     const toast = $("toast");
@@ -73,14 +57,21 @@ function showToast(message) {
     toast.textContent = message;
     toast.classList.add("show");
 
-    setTimeout(() => toast.classList.remove("show"), 1800);
+    setTimeout(() => {
+        toast.classList.remove("show");
+    }, 1800);
 }
+
+// SOUND
 
 function playTone(frequency = 500) {
     if (!soundEnabled) return;
 
     try {
-        audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+        audioContext ||= new (
+            window.AudioContext ||
+            window.webkitAudioContext
+        )();
 
         const oscillator = audioContext.createOscillator();
         const gain = audioContext.createGain();
@@ -88,7 +79,11 @@ function playTone(frequency = 500) {
         oscillator.frequency.value = frequency;
         oscillator.type = "sine";
 
-        gain.gain.setValueAtTime(0.08, audioContext.currentTime);
+        gain.gain.setValueAtTime(
+            0.08,
+            audioContext.currentTime
+        );
+
         gain.gain.exponentialRampToValueAtTime(
             0.001,
             audioContext.currentTime + 0.15
@@ -99,10 +94,13 @@ function playTone(frequency = 500) {
 
         oscillator.start();
         oscillator.stop(audioContext.currentTime + 0.15);
+
     } catch (error) {
         console.warn("Audio unavailable:", error);
     }
 }
+
+// GRID POSITION
 
 function getGridPosition(point) {
     return {
@@ -117,8 +115,11 @@ function createOrbitalArms() {
     const level = currentLevel();
     orbitalArms = [];
 
-    const centerX = margin.x + level.cols * cellSize / 2;
-    const centerY = margin.y + level.rows * cellSize / 2;
+    const centerX =
+        margin.x + level.cols * cellSize / 2;
+
+    const centerY =
+        margin.y + level.rows * cellSize / 2;
 
     for (let i = 0; i < level.arms; i++) {
         orbitalArms.push(
@@ -247,7 +248,10 @@ function drawGrid() {
 
         ctx.beginPath();
         ctx.moveTo(px, margin.y);
-        ctx.lineTo(px, margin.y + level.rows * cellSize);
+        ctx.lineTo(
+            px,
+            margin.y + level.rows * cellSize
+        );
         ctx.stroke();
     }
 
@@ -258,7 +262,10 @@ function drawGrid() {
 
         ctx.beginPath();
         ctx.moveTo(margin.x, py);
-        ctx.lineTo(margin.x + level.cols * cellSize, py);
+        ctx.lineTo(
+            margin.x + level.cols * cellSize,
+            py
+        );
         ctx.stroke();
     }
 
@@ -303,9 +310,17 @@ function drawTrace() {
         const p = getGridPosition(point);
 
         ctx.beginPath();
-        ctx.arc(p.x, p.y, index === 0 ? 7 : 5, 0, Math.PI * 2);
+        ctx.arc(
+            p.x,
+            p.y,
+            index === 0 ? 7 : 5,
+            0,
+            Math.PI * 2
+        );
 
-        ctx.fillStyle = index === 0 ? "#f1d49a" : "#74d5d0";
+        ctx.fillStyle =
+            index === 0 ? "#f1d49a" : "#74d5d0";
+
         ctx.fill();
 
         ctx.strokeStyle = "#09121d";
@@ -388,15 +403,22 @@ function updateLevelList() {
 
         item.className = "level-item";
 
-        if (index === levelIndex) item.classList.add("active");
-        if (index > levelIndex) item.classList.add("locked");
+        if (index === levelIndex) {
+            item.classList.add("active");
+        }
+
+        if (index > levelIndex) {
+            item.classList.add("locked");
+        }
 
         item.innerHTML = `
             <span class="level-index">
                 ${String(index + 1).padStart(2, "0")}
             </span>
             <span>${level.name}</span>
-            ${index < levelIndex ? '<span class="level-check">✓</span>' : ""}
+            ${index < levelIndex
+                ? '<span class="level-check">✓</span>'
+                : ""}
         `;
 
         list.appendChild(item);
@@ -423,6 +445,7 @@ function startTimer() {
         if (!running || paused) return;
 
         remaining--;
+
         $("timer").textContent = `${remaining}s`;
 
         if (remaining <= 0) loseMission();
@@ -711,9 +734,13 @@ $("pauseBtn").addEventListener("click", togglePause);
 
 $("soundBtn").addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-    $("soundBtn").textContent = soundEnabled ? "♫" : "♪";
 
-    showToast(soundEnabled ? "Sound enabled." : "Sound muted.");
+    $("soundBtn").textContent =
+        soundEnabled ? "♫" : "♪";
+
+    showToast(
+        soundEnabled ? "Sound enabled." : "Sound muted."
+    );
 });
 
 // KEYBOARD CONTROLS
@@ -740,13 +767,17 @@ function animate() {
     lastFrameTime = now;
 
     if (running && !paused) {
-        collisionCooldown = Math.max(0, collisionCooldown - deltaTime);
+        collisionCooldown = Math.max(
+            0,
+            collisionCooldown - deltaTime
+        );
 
         orbitalArms.forEach(arm => arm.update(deltaTime));
 
         drawGrid();
 
         const angle = Math.floor((now / 20) % 360);
+
         $("rotationValue").textContent = `${angle}°`;
     }
 
