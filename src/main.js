@@ -4,6 +4,7 @@ import { levels } from "./levels.js";
 import { calculateArea } from "./area.js";
 import { GameGrid } from "./grid.js";
 import { GameInput } from "./input.js";
+import { GameHUD } from "./hud.js";
 
 // CANVAS AND GRID
 
@@ -15,6 +16,27 @@ const grid = new GameGrid(canvas);
 const margin = grid.margin;
 
 let cellSize = 48;
+
+// HUD MODULE
+
+const hud = new GameHUD({
+    currentArea: $("currentArea"),
+    targetArea: $("targetArea"),
+    timer: $("timer"),
+    stability: $("stability"),
+    pointCount: $("pointCount"),
+    areaDifference: $("areaDifference"),
+    traceStatus: $("traceStatus"),
+    accuracyMeter: $("accuracyMeter"),
+    levelNumber: $("levelNumber"),
+    levelName: $("levelName"),
+    levelDescription: $("levelDescription"),
+    missionTitle: $("missionTitle"),
+    sideTarget: $("sideTarget"),
+    sideTime: $("sideTime"),
+    progressFill: $("progressFill"),
+    objectiveText: $("objectiveText")
+});
 
 // GAME STATE
 
@@ -286,44 +308,57 @@ function drawTrace() {
     }
 }
 
-// HUD
+// HUD UPDATE
 
 function updateHUD() {
     const level = currentLevel();
     const area = calculateArea(points);
     const difference = Math.abs(level.target - area);
 
-    $("currentArea").textContent = `${area} u²`;
-    $("targetArea").textContent = `${level.target} u²`;
-    $("timer").textContent = `${remaining}s`;
-    $("stability").textContent = `${stability}%`;
+    hud.updateText("currentArea", `${area} u²`);
+    hud.updateText("targetArea", `${level.target} u²`);
+    hud.updateText("timer", `${remaining}s`);
+    hud.updateText("stability", `${stability}%`);
+    hud.updateText("pointCount", points.length);
 
-    $("pointCount").textContent = points.length;
+    hud.updateText(
+        "areaDifference",
+        points.length >= 3 ? `${difference} u²` : "—"
+    );
 
-    $("areaDifference").textContent =
-        points.length >= 3 ? `${difference} u²` : "—";
+    hud.updateText(
+        "traceStatus",
+        points.length >= 3 ? "TRACING" : "WAITING"
+    );
 
-    $("traceStatus").textContent =
-        points.length >= 3 ? "TRACING" : "WAITING";
+    hud.updateProgress(
+        "accuracyMeter",
+        Math.max(
+            0,
+            100 - (difference / level.target) * 100
+        )
+    );
 
-    $("accuracyMeter").style.width =
-        `${Math.max(0, 100 - (difference / level.target) * 100)}%`;
+    hud.updateText(
+        "levelNumber",
+        String(levelIndex + 1).padStart(2, "0")
+    );
 
-    $("levelNumber").textContent =
-        String(levelIndex + 1).padStart(2, "0");
+    hud.updateText("levelName", level.name);
+    hud.updateText("levelDescription", level.description);
+    hud.updateText("missionTitle", `Map the ${level.name}`);
+    hud.updateText("sideTarget", `${level.target} u²`);
+    hud.updateText("sideTime", `${level.time} sec`);
 
-    $("levelName").textContent = level.name;
-    $("levelDescription").textContent = level.description;
+    hud.updateProgress(
+        "progressFill",
+        ((levelIndex + 1) / levels.length) * 100
+    );
 
-    $("missionTitle").textContent = `Map the ${level.name}`;
-    $("sideTarget").textContent = `${level.target} u²`;
-    $("sideTime").textContent = `${level.time} sec`;
-
-    $("progressFill").style.width =
-        `${((levelIndex + 1) / levels.length) * 100}%`;
-
-    $("objectiveText").textContent =
-        `Create a closed polygon with an exact area of ${level.target} square units.`;
+    hud.updateText(
+        "objectiveText",
+        `Create a closed polygon with an exact area of ${level.target} square units.`
+    );
 
     updateLevelList();
 }
@@ -382,7 +417,7 @@ function startTimer() {
 
         remaining--;
 
-        $("timer").textContent = `${remaining}s`;
+        hud.updateText("timer", `${remaining}s`);
 
         if (remaining <= 0) loseMission();
     }, 1000);
