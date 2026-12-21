@@ -3,6 +3,7 @@ import { OrbitalArm } from "./arm.js";
 import { levels } from "./levels.js";
 import { calculateArea } from "./area.js";
 import { GameGrid } from "./grid.js";
+import { GameInput } from "./input.js";
 
 // CANVAS AND GRID
 
@@ -539,18 +540,10 @@ function getNearestGridPoint(mouseX, mouseY) {
         : null;
 }
 
-// CANVAS CLICK
+// HANDLE CANVAS INPUT
 
-canvas.addEventListener("click", (event) => {
+function handleCanvasInput(mouseX, mouseY) {
     if (!running || paused) return;
-
-    const rect = canvas.getBoundingClientRect();
-
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-
-    const mouseX = (event.clientX - rect.left) * scaleX;
-    const mouseY = (event.clientY - rect.top) * scaleY;
 
     const point = getNearestGridPoint(mouseX, mouseY);
 
@@ -590,6 +583,14 @@ canvas.addEventListener("click", (event) => {
     updateHUD();
     drawGrid();
     playTone(450);
+}
+
+// INPUT MODULE
+
+const gameInput = new GameInput(canvas, {
+    onPointSelect: (position) => {
+        handleCanvasInput(position.x, position.y);
+    }
 });
 
 // UNDO
