@@ -2,10 +2,18 @@
 import { OrbitalArm } from "./arm.js";
 import { levels } from "./levels.js";
 import { calculateArea } from "./area.js";
+import { GameGrid } from "./grid.js";
+
+// CANVAS AND GRID
 
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 const $ = (id) => document.getElementById(id);
+
+const grid = new GameGrid(canvas);
+const margin = grid.margin;
+
+let cellSize = 48;
 
 // GAME STATE
 
@@ -23,29 +31,23 @@ let orbitalArms = [];
 let lastFrameTime = performance.now();
 let collisionCooldown = 0;
 
-const margin = { x: 75, y: 65 };
-let cellSize = 48;
-
-// RESPONSIVE GRID
-
-function calculateGridSize() {
-    const level = currentLevel();
-
-    const availableWidth = canvas.width - margin.x * 2;
-    const availableHeight = canvas.height - margin.y * 2;
-
-    cellSize = Math.max(
-        1,
-        Math.min(
-            48,
-            availableWidth / level.cols,
-            availableHeight / level.rows
-        )
-    );
-}
+// CURRENT LEVEL
 
 function currentLevel() {
     return levels[levelIndex];
+}
+
+// GRID SIZE
+
+function calculateGridSize() {
+    grid.calculateSize(currentLevel());
+    cellSize = grid.cellSize;
+}
+
+// GRID POSITION
+
+function getGridPosition(point) {
+    return grid.getPosition(point);
 }
 
 // NOTIFICATIONS
@@ -98,15 +100,6 @@ function playTone(frequency = 500) {
     } catch (error) {
         console.warn("Audio unavailable:", error);
     }
-}
-
-// GRID POSITION
-
-function getGridPosition(point) {
-    return {
-        x: margin.x + point.x * cellSize,
-        y: margin.y + point.y * cellSize
-    };
 }
 
 // ORBITAL ARMS
@@ -222,69 +215,11 @@ function wouldCreateIntersection(newPoint) {
 // DRAW GRID
 
 function drawGrid() {
-    const level = currentLevel();
-
-    calculateGridSize();
-
-    ctx.clearRect(0, 0, canvas.width, canvas.height);
-
-    const gradient = ctx.createLinearGradient(
-        0, 0, canvas.width, canvas.height
+    grid.draw(
+        currentLevel(),
+        orbitalArms,
+        drawTrace
     );
-
-    gradient.addColorStop(0, "#0b1622");
-    gradient.addColorStop(1, "#080f19");
-
-    ctx.fillStyle = gradient;
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-
-    ctx.strokeStyle = "rgba(115, 151, 177, 0.17)";
-    ctx.lineWidth = 1;
-
-    // Vertical lines
-
-    for (let x = 0; x <= level.cols; x++) {
-        const px = margin.x + x * cellSize;
-
-        ctx.beginPath();
-        ctx.moveTo(px, margin.y);
-        ctx.lineTo(
-            px,
-            margin.y + level.rows * cellSize
-        );
-        ctx.stroke();
-    }
-
-    // Horizontal lines
-
-    for (let y = 0; y <= level.rows; y++) {
-        const py = margin.y + y * cellSize;
-
-        ctx.beginPath();
-        ctx.moveTo(margin.x, py);
-        ctx.lineTo(
-            margin.x + level.cols * cellSize,
-            py
-        );
-        ctx.stroke();
-    }
-
-    // Grid points
-
-    for (let x = 0; x <= level.cols; x++) {
-        for (let y = 0; y <= level.rows; y++) {
-            const p = getGridPosition({ x, y });
-
-            ctx.fillStyle = "#536b7d";
-            ctx.beginPath();
-            ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
-            ctx.fill();
-        }
-    }
-
-    orbitalArms.forEach(arm => arm.draw(ctx));
-
-    drawTrace();
 }
 
 // DRAW TRACE
