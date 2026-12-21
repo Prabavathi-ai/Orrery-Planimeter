@@ -1,4 +1,6 @@
 
+import { OrbitalArm } from "./arm.js";
+
 const canvas = document.getElementById("gameCanvas");
 const ctx = canvas.getContext("2d");
 
@@ -23,10 +25,13 @@ let timerId = null;
 let soundEnabled = true;
 let audioContext = null;
 let animationFrame = null;
-let startedAt = 0;
+
+let orbitalArms = [];
+let lastFrameTime = performance.now();
+let collisionCooldown = 0;
 
 const margin = { x: 75, y: 65 };
-let cellSize = 70;
+const cellSize = 48;
 
 function currentLevel() {
     return levels[levelIndex];
@@ -36,10 +41,12 @@ function calculateArea(list) {
     if (list.length < 3) return 0;
 
     let sum = 0;
+
     for (let i = 0; i < list.length; i++) {
         const next = list[(i + 1) % list.length];
         sum += list[i].x * next.y - next.x * list[i].y;
     }
+
     return Math.abs(sum) / 2;
 }
 
@@ -47,6 +54,7 @@ function showToast(message) {
     const toast = $("toast");
     toast.textContent = message;
     toast.classList.add("show");
+
     setTimeout(() => toast.classList.remove("show"), 1800);
 }
 
@@ -55,20 +63,26 @@ function playTone(frequency = 500) {
 
     try {
         audioContext ||= new (window.AudioContext || window.webkitAudioContext)();
+
         const oscillator = audioContext.createOscillator();
         const gain = audioContext.createGain();
 
         oscillator.frequency.value = frequency;
         oscillator.type = "sine";
+
         gain.gain.setValueAtTime(0.08, audioContext.currentTime);
-        gain.gain.exponentialRampToValueAtTime(0.001, audioContext.currentTime + 0.15);
+        gain.gain.exponentialRampToValueAtTime(
+            0.001,
+            audioContext.currentTime + 0.15
+        );
 
         oscillator.connect(gain);
         gain.connect(audioContext.destination);
+
         oscillator.start();
         oscillator.stop(audioContext.currentTime + 0.15);
     } catch (error) {
-        console.warn("Audio is unavailable.");
+        console.warn("Audio unavailable:", error);
     }
 }
 
@@ -79,25 +93,75 @@ function getGridPosition(point) {
     };
 }
 
+// CREATE ROTATING ORBITAL ARMS
+
+function createOrbitalArms() {
+    const level = currentLevel();
+
+    orbitalArms = [];
+
+    for (let i = 0; i < level.arms; i++) {
+        orbitalArms.push(
+            new OrbitalArm(
+                canvas.width / 2,
+                canvas.height / 2,
+                100 + i * 35,
+                i * 1.8,
+                (i % 2 === 0 ? 1 : -1) * 0.0008
+            )
+        );
+    }
+}
+
+// CHECK COLLISION BETWEEN SELECTED GRID POINT AND ARMS
+
+function checkOrbitalCollision(point) {
+    if (collisionCooldown > 0) return false;
+
+    const position = getGridPosition(point);
+
+    const collision = orbitalArms.some(arm =>
+        arm.collidesWith(position, 12)
+    );
+
+    if (collision) {
+        stability = Math.max(0, stability - 20);
+        collisionCooldown = 700;
+
+        updateHUD();
+        showToast("Orbital collision! Stability reduced.");
+        playTone(180);
+
+        if (stability <= 0) {
+            loseMission();
+        }
+
+        return true;
+    }
+
+    return false;
+}
+
+// DRAW GRID
+
 function drawGrid() {
     const level = currentLevel();
-    const width = margin.x * 2 + level.cols * cellSize;
-    const height = margin.y * 2 + level.rows * cellSize;
 
     ctx.clearRect(0, 0, canvas.width, canvas.height);
 
     const gradient = ctx.createLinearGradient(0, 0, canvas.width, canvas.height);
     gradient.addColorStop(0, "#0b1622");
     gradient.addColorStop(1, "#080f19");
+
     ctx.fillStyle = gradient;
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Grid lines
     ctx.strokeStyle = "rgba(115, 151, 177, 0.17)";
     ctx.lineWidth = 1;
 
     for (let x = 0; x <= level.cols; x++) {
         const px = margin.x + x * cellSize;
+
         ctx.beginPath();
         ctx.moveTo(px, margin.y);
         ctx.lineTo(px, margin.y + level.rows * cellSize);
@@ -106,6 +170,7 @@ function drawGrid() {
 
     for (let y = 0; y <= level.rows; y++) {
         const py = margin.y + y * cellSize;
+
         ctx.beginPath();
         ctx.moveTo(margin.x, py);
         ctx.lineTo(margin.x + level.cols * cellSize, py);
@@ -113,9 +178,11 @@ function drawGrid() {
     }
 
     // Grid points
+
     for (let x = 0; x <= level.cols; x++) {
         for (let y = 0; y <= level.rows; y++) {
             const p = getGridPosition({ x, y });
+
             ctx.fillStyle = "#536b7d";
             ctx.beginPath();
             ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
@@ -123,38 +190,14 @@ function drawGrid() {
         }
     }
 
-    drawOrbitalArms();
+    // Draw actual orbital arms
+
+    orbitalArms.forEach(arm => arm.draw(ctx));
+
     drawTrace();
 }
 
-function drawOrbitalArms() {
-    const level = currentLevel();
-
-    for (let i = 0; i < level.arms; i++) {
-        const angle = performance.now() / 1400 + i * 1.8;
-        const centerX = canvas.width / 2;
-        const centerY = canvas.height / 2;
-        const length = 100 + i * 35;
-
-        ctx.save();
-        ctx.translate(centerX, centerY);
-        ctx.rotate(angle);
-
-        ctx.strokeStyle = "rgba(215, 173, 101, 0.65)";
-        ctx.lineWidth = 2;
-        ctx.beginPath();
-        ctx.moveTo(-length, 0);
-        ctx.lineTo(length, 0);
-        ctx.stroke();
-
-        ctx.fillStyle = "#d7ad65";
-        ctx.beginPath();
-        ctx.arc(length, 0, 5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.restore();
-    }
-}
+// DRAW PLAYER TRACE
 
 function drawTrace() {
     if (!points.length) return;
@@ -163,6 +206,7 @@ function drawTrace() {
 
     points.forEach((point, index) => {
         const p = getGridPosition(point);
+
         if (index === 0) ctx.moveTo(p.x, p.y);
         else ctx.lineTo(p.x, p.y);
     });
@@ -174,10 +218,13 @@ function drawTrace() {
 
     points.forEach((point, index) => {
         const p = getGridPosition(point);
+
         ctx.beginPath();
         ctx.arc(p.x, p.y, index === 0 ? 7 : 5, 0, Math.PI * 2);
+
         ctx.fillStyle = index === 0 ? "#f1d49a" : "#74d5d0";
         ctx.fill();
+
         ctx.strokeStyle = "#09121d";
         ctx.lineWidth = 2;
         ctx.stroke();
@@ -185,11 +232,13 @@ function drawTrace() {
 
     if (points.length >= 3) {
         const area = calculateArea(points);
+
         ctx.fillStyle = "rgba(116, 213, 208, 0.10)";
         ctx.beginPath();
 
         points.forEach((point, index) => {
             const p = getGridPosition(point);
+
             if (index === 0) ctx.moveTo(p.x, p.y);
             else ctx.lineTo(p.x, p.y);
         });
@@ -203,6 +252,8 @@ function drawTrace() {
     }
 }
 
+// UPDATE GAME INFORMATION
+
 function updateHUD() {
     const level = currentLevel();
     const area = calculateArea(points);
@@ -212,19 +263,30 @@ function updateHUD() {
     $("targetArea").textContent = `${level.target} u²`;
     $("timer").textContent = `${remaining}s`;
     $("stability").textContent = `${stability}%`;
+
     $("pointCount").textContent = points.length;
-    $("areaDifference").textContent = points.length >= 3 ? `${difference} u²` : "—";
-    $("traceStatus").textContent = points.length >= 3 ? "TRACING" : "WAITING";
+    $("areaDifference").textContent =
+        points.length >= 3 ? `${difference} u²` : "—";
+
+    $("traceStatus").textContent =
+        points.length >= 3 ? "TRACING" : "WAITING";
+
     $("accuracyMeter").style.width =
         `${Math.max(0, 100 - (difference / level.target) * 100)}%`;
 
-    $("levelNumber").textContent = String(levelIndex + 1).padStart(2, "0");
+    $("levelNumber").textContent =
+        String(levelIndex + 1).padStart(2, "0");
+
     $("levelName").textContent = level.name;
     $("levelDescription").textContent = level.description;
+
     $("missionTitle").textContent = `Map the ${level.name}`;
     $("sideTarget").textContent = `${level.target} u²`;
     $("sideTime").textContent = `${level.time} sec`;
-    $("progressFill").style.width = `${((levelIndex + 1) / levels.length) * 100}%`;
+
+    $("progressFill").style.width =
+        `${((levelIndex + 1) / levels.length) * 100}%`;
+
     $("objectiveText").textContent =
         `Create a closed polygon with an exact area of ${level.target} square units.`;
 
@@ -237,13 +299,16 @@ function updateLevelList() {
 
     levels.forEach((level, index) => {
         const item = document.createElement("div");
+
         item.className = "level-item";
 
         if (index === levelIndex) item.classList.add("active");
         if (index > levelIndex) item.classList.add("locked");
 
         item.innerHTML = `
-            <span class="level-index">${String(index + 1).padStart(2, "0")}</span>
+            <span class="level-index">
+                ${String(index + 1).padStart(2, "0")}
+            </span>
             <span>${level.name}</span>
             ${index < levelIndex ? '<span class="level-check">✓</span>' : ""}
         `;
@@ -252,13 +317,18 @@ function updateLevelList() {
     });
 }
 
+// OVERLAY
+
 function showOverlay(eyebrow, title, message, buttonText) {
     $("overlayEyebrow").textContent = eyebrow;
     $("overlayTitle").textContent = title;
     $("overlayText").textContent = message;
     $("overlayBtn").textContent = buttonText;
+
     $("overlay").classList.remove("hidden");
 }
+
+// TIMER
 
 function startTimer() {
     clearInterval(timerId);
@@ -275,22 +345,32 @@ function startTimer() {
     }, 1000);
 }
 
+// START MISSION
+
 function startMission() {
     clearInterval(timerId);
+
     points = [];
     remaining = currentLevel().time;
     stability = 100;
+
     running = true;
     paused = false;
     completed = false;
+
+    collisionCooldown = 0;
+
+    createOrbitalArms();
 
     $("overlay").classList.add("hidden");
     $("pauseBtn").textContent = "Ⅱ";
 
     updateHUD();
     drawGrid();
+
     startTimer();
     playTone(600);
+
     showToast("Mission started. Select grid points.");
 }
 
@@ -299,21 +379,26 @@ function restartMission() {
     showToast("Mission restarted.");
 }
 
+// MISSION FAILURE
+
 function loseMission() {
     running = false;
     clearInterval(timerId);
 
     showOverlay(
         "MISSION FAILED",
-        "Time has expired.",
-        "Try again and trace the exact target area.",
+        "Simulation unsuccessful.",
+        "Your time or stability has run out. Try the mission again.",
         "RETRY MISSION ↻"
     );
 }
 
+// MISSION SUCCESS
+
 function winMission() {
     running = false;
     completed = true;
+
     clearInterval(timerId);
     playTone(800);
 
@@ -334,6 +419,8 @@ function winMission() {
     }
 }
 
+// CLOSE POLYGON
+
 function closeShape() {
     if (!running || paused) return;
 
@@ -348,21 +435,37 @@ function closeShape() {
         winMission();
     } else {
         stability = Math.max(0, stability - 15);
+
         updateHUD();
-        showToast(`Area is ${area} u². Target is ${currentLevel().target} u².`);
+
+        showToast(
+            `Area is ${area} u². Target is ${currentLevel().target} u².`
+        );
+
         playTone(250);
+
+        if (stability <= 0) {
+            loseMission();
+        }
     }
 }
 
+// FIND NEAREST GRID POINT
+
 function getNearestGridPoint(mouseX, mouseY) {
     const level = currentLevel();
+
     let nearest = null;
     let minDistance = Infinity;
 
     for (let x = 0; x <= level.cols; x++) {
         for (let y = 0; y <= level.rows; y++) {
             const p = getGridPosition({ x, y });
-            const distance = Math.hypot(mouseX - p.x, mouseY - p.y);
+
+            const distance = Math.hypot(
+                mouseX - p.x,
+                mouseY - p.y
+            );
 
             if (distance < minDistance) {
                 minDistance = distance;
@@ -374,10 +477,13 @@ function getNearestGridPoint(mouseX, mouseY) {
     return minDistance <= 22 ? nearest : null;
 }
 
+// CANVAS CLICK EVENT
+
 canvas.addEventListener("click", (event) => {
     if (!running || paused) return;
 
     const rect = canvas.getBoundingClientRect();
+
     const scaleX = canvas.width / rect.width;
     const scaleY = canvas.height / rect.height;
 
@@ -391,7 +497,8 @@ canvas.addEventListener("click", (event) => {
         return;
     }
 
-    // Clicking the first point closes the polygon.
+    // Click first point again to close
+
     if (
         points.length >= 3 &&
         point.x === points[0].x &&
@@ -410,43 +517,67 @@ canvas.addEventListener("click", (event) => {
         return;
     }
 
+    // Check orbital collision before adding point
+
+    if (checkOrbitalCollision(point)) {
+        return;
+    }
+
     points.push(point);
+
     updateHUD();
     drawGrid();
     playTone(450);
 });
 
+// UNDO
+
 function undoPoint() {
     if (!running || paused || points.length === 0) return;
 
     points.pop();
+
     updateHUD();
     drawGrid();
 }
+
+// CLEAR
 
 function clearTrace() {
     if (!running || paused) return;
 
     points = [];
+
     updateHUD();
     drawGrid();
+
     showToast("Trace cleared.");
 }
+
+// PAUSE AND RESUME
 
 function togglePause() {
     if (!running) return;
 
     paused = !paused;
+
     $("pauseBtn").textContent = paused ? "▶" : "Ⅱ";
 
     if (paused) {
-        showOverlay("SIMULATION PAUSED", "Take a moment.", "Resume when you are ready.", "RESUME ▶");
+        showOverlay(
+            "SIMULATION PAUSED",
+            "Take a moment.",
+            "Resume when you are ready.",
+            "RESUME ▶"
+        );
     } else {
         $("overlay").classList.add("hidden");
     }
 }
 
-function handleOverlayButton() {
+// BUTTON EVENTS
+
+$("overlayBtn").addEventListener("click", () => {
     if (completed && levelIndex < levels.length - 1) {
         levelIndex++;
         startMission();
@@ -467,9 +598,8 @@ function handleOverlayButton() {
     }
 
     startMission();
-}
+});
 
-$("overlayBtn").addEventListener("click", handleOverlayButton);
 $("undoBtn").addEventListener("click", undoPoint);
 $("clearBtn").addEventListener("click", clearTrace);
 $("restartBtn").addEventListener("click", restartMission);
@@ -477,9 +607,13 @@ $("pauseBtn").addEventListener("click", togglePause);
 
 $("soundBtn").addEventListener("click", () => {
     soundEnabled = !soundEnabled;
+
     $("soundBtn").textContent = soundEnabled ? "♫" : "♪";
+
     showToast(soundEnabled ? "Sound enabled." : "Sound muted.");
 });
+
+// KEYBOARD CONTROLS
 
 document.addEventListener("keydown", (event) => {
     if (event.key === "Enter") closeShape();
@@ -494,16 +628,32 @@ document.addEventListener("keydown", (event) => {
     }
 });
 
+// ANIMATION LOOP
+
 function animate() {
+    const now = performance.now();
+
+    const deltaTime = Math.min(now - lastFrameTime, 50);
+    lastFrameTime = now;
+
     if (running && !paused) {
+        collisionCooldown = Math.max(
+            0,
+            collisionCooldown - deltaTime
+        );
+
+        orbitalArms.forEach(arm => arm.update(deltaTime));
+
         drawGrid();
 
-        const angle = Math.floor((performance.now() / 20) % 360);
+        const angle = Math.floor((now / 20) % 360);
         $("rotationValue").textContent = `${angle}°`;
     }
 
     animationFrame = requestAnimationFrame(animate);
 }
+
+// INITIALISE GAME
 
 function initialiseGame() {
     updateHUD();
