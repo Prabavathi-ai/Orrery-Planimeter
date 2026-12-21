@@ -1,4 +1,6 @@
 
+import { GridNode } from "./node.js";
+
 export class GameGrid {
     constructor(canvas, options = {}) {
         this.canvas = canvas;
@@ -86,20 +88,20 @@ export class GameGrid {
             ctx.stroke();
         }
 
-        // Grid points
+        // Draw grid points using GridNode module
         for (let x = 0; x <= level.cols; x++) {
             for (let y = 0; y <= level.rows; y++) {
-                const p = this.getPosition({ x, y });
+                const point = this.getPosition({ x, y });
+                const node = new GridNode(point.x, point.y);
 
-                ctx.fillStyle = "#536b7d";
-                ctx.beginPath();
-                ctx.arc(p.x, p.y, 2, 0, Math.PI * 2);
-                ctx.fill();
+                node.draw(ctx);
             }
         }
 
+        // Draw orbital arms
         orbitalArms.forEach(arm => arm.draw(ctx));
 
+        // Draw player's trace
         drawTrace();
     }
 }
