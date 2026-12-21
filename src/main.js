@@ -52,6 +52,8 @@ function calculateArea(list) {
 
 function showToast(message) {
     const toast = $("toast");
+    if (!toast) return;
+
     toast.textContent = message;
     toast.classList.add("show");
 
@@ -93,11 +95,10 @@ function getGridPosition(point) {
     };
 }
 
-// CREATE ROTATING ORBITAL ARMS
+// ORBITAL ARMS
 
 function createOrbitalArms() {
     const level = currentLevel();
-
     orbitalArms = [];
 
     for (let i = 0; i < level.arms; i++) {
@@ -112,8 +113,6 @@ function createOrbitalArms() {
         );
     }
 }
-
-// CHECK COLLISION BETWEEN SELECTED GRID POINT AND ARMS
 
 function checkOrbitalCollision(point) {
     if (collisionCooldown > 0) return false;
@@ -132,11 +131,66 @@ function checkOrbitalCollision(point) {
         showToast("Orbital collision! Stability reduced.");
         playTone(180);
 
-        if (stability <= 0) {
-            loseMission();
-        }
+        if (stability <= 0) loseMission();
 
         return true;
+    }
+
+    return false;
+}
+
+// POLYGON INTERSECTION CHECK
+
+function orientation(p, q, r) {
+    return (
+        (q.y - p.y) * (r.x - q.x) -
+        (q.x - p.x) * (r.y - q.y)
+    );
+}
+
+function onSegment(p, q, r) {
+    return (
+        q.x <= Math.max(p.x, r.x) &&
+        q.x >= Math.min(p.x, r.x) &&
+        q.y <= Math.max(p.y, r.y) &&
+        q.y >= Math.min(p.y, r.y)
+    );
+}
+
+function segmentsIntersect(a, b, c, d) {
+    const o1 = orientation(a, b, c);
+    const o2 = orientation(a, b, d);
+    const o3 = orientation(c, d, a);
+    const o4 = orientation(c, d, b);
+
+    if (
+        ((o1 > 0 && o2 < 0) || (o1 < 0 && o2 > 0)) &&
+        ((o3 > 0 && o4 < 0) || (o3 < 0 && o4 > 0))
+    ) {
+        return true;
+    }
+
+    if (o1 === 0 && onSegment(a, c, b)) return true;
+    if (o2 === 0 && onSegment(a, d, b)) return true;
+    if (o3 === 0 && onSegment(c, a, d)) return true;
+    if (o4 === 0 && onSegment(c, b, d)) return true;
+
+    return false;
+}
+
+function wouldCreateIntersection(newPoint) {
+    if (points.length < 2) return false;
+
+    const previous = points[points.length - 1];
+
+    // Check the new line against all older non-adjacent lines.
+    for (let i = 0; i < points.length - 2; i++) {
+        const a = points[i];
+        const b = points[i + 1];
+
+        if (segmentsIntersect(previous, newPoint, a, b)) {
+            return true;
+        }
     }
 
     return false;
@@ -177,7 +231,7 @@ function drawGrid() {
         ctx.stroke();
     }
 
-    // Grid points
+    // GRID POINTS
 
     for (let x = 0; x <= level.cols; x++) {
         for (let y = 0; y <= level.rows; y++) {
@@ -190,14 +244,14 @@ function drawGrid() {
         }
     }
 
-    // Draw actual orbital arms
+    // ORBITAL ARMS
 
     orbitalArms.forEach(arm => arm.draw(ctx));
 
     drawTrace();
 }
 
-// DRAW PLAYER TRACE
+// DRAW TRACE
 
 function drawTrace() {
     if (!points.length) return;
@@ -252,7 +306,7 @@ function drawTrace() {
     }
 }
 
-// UPDATE GAME INFORMATION
+// HUD
 
 function updateHUD() {
     const level = currentLevel();
@@ -295,6 +349,8 @@ function updateHUD() {
 
 function updateLevelList() {
     const list = $("levelList");
+    if (!list) return;
+
     list.innerHTML = "";
 
     levels.forEach((level, index) => {
@@ -339,9 +395,7 @@ function startTimer() {
         remaining--;
         $("timer").textContent = `${remaining}s`;
 
-        if (remaining <= 0) {
-            loseMission();
-        }
+        if (remaining <= 0) loseMission();
     }, 1000);
 }
 
@@ -379,9 +433,11 @@ function restartMission() {
     showToast("Mission restarted.");
 }
 
-// MISSION FAILURE
+// FAILURE
 
 function loseMission() {
+    if (!running) return;
+
     running = false;
     clearInterval(timerId);
 
@@ -393,7 +449,7 @@ function loseMission() {
     );
 }
 
-// MISSION SUCCESS
+// SUCCESS
 
 function winMission() {
     running = false;
@@ -429,6 +485,17 @@ function closeShape() {
         return;
     }
 
+    // Check closing edge for intersection with non-adjacent edges.
+    const first = points[0];
+    const last = points[points.length - 1];
+
+    for (let i = 1; i < points.length - 2; i++) {
+        if (segmentsIntersect(last, first, points[i], points[i + 1])) {
+            showToast("Polygon cannot cross itself!");
+            return;
+        }
+    }
+
     const area = calculateArea(points);
 
     if (area === currentLevel().target) {
@@ -444,13 +511,11 @@ function closeShape() {
 
         playTone(250);
 
-        if (stability <= 0) {
-            loseMission();
-        }
+        if (stability <= 0) loseMission();
     }
 }
 
-// FIND NEAREST GRID POINT
+// NEAREST GRID POINT
 
 function getNearestGridPoint(mouseX, mouseY) {
     const level = currentLevel();
@@ -477,7 +542,7 @@ function getNearestGridPoint(mouseX, mouseY) {
     return minDistance <= 22 ? nearest : null;
 }
 
-// CANVAS CLICK EVENT
+// CANVAS CLICK
 
 canvas.addEventListener("click", (event) => {
     if (!running || paused) return;
@@ -497,7 +562,7 @@ canvas.addEventListener("click", (event) => {
         return;
     }
 
-    // Click first point again to close
+    // CLOSE BY CLICKING FIRST POINT
 
     if (
         points.length >= 3 &&
@@ -517,9 +582,15 @@ canvas.addEventListener("click", (event) => {
         return;
     }
 
-    // Check orbital collision before adding point
+    // ORBITAL COLLISION CHECK
 
-    if (checkOrbitalCollision(point)) {
+    if (checkOrbitalCollision(point)) return;
+
+    // SELF-INTERSECTION CHECK
+
+    if (wouldCreateIntersection(point)) {
+        showToast("Lines cannot cross each other!");
+        playTone(180);
         return;
     }
 
@@ -554,7 +625,7 @@ function clearTrace() {
     showToast("Trace cleared.");
 }
 
-// PAUSE AND RESUME
+// PAUSE
 
 function togglePause() {
     if (!running) return;
@@ -607,7 +678,6 @@ $("pauseBtn").addEventListener("click", togglePause);
 
 $("soundBtn").addEventListener("click", () => {
     soundEnabled = !soundEnabled;
-
     $("soundBtn").textContent = soundEnabled ? "♫" : "♪";
 
     showToast(soundEnabled ? "Sound enabled." : "Sound muted.");
@@ -628,7 +698,7 @@ document.addEventListener("keydown", (event) => {
     }
 });
 
-// ANIMATION LOOP
+// ANIMATION
 
 function animate() {
     const now = performance.now();
@@ -637,10 +707,7 @@ function animate() {
     lastFrameTime = now;
 
     if (running && !paused) {
-        collisionCooldown = Math.max(
-            0,
-            collisionCooldown - deltaTime
-        );
+        collisionCooldown = Math.max(0, collisionCooldown - deltaTime);
 
         orbitalArms.forEach(arm => arm.update(deltaTime));
 
@@ -653,7 +720,7 @@ function animate() {
     animationFrame = requestAnimationFrame(animate);
 }
 
-// INITIALISE GAME
+// INITIALISE
 
 function initialiseGame() {
     updateHUD();
